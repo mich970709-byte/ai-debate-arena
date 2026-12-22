@@ -1,0 +1,444 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 辯論擂台</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;background:#101522;color:#f5f5f5;
+  font-family:Arial,"Microsoft JhengHei",sans-serif;
+}
+header{text-align:center;padding:25px 12px 12px}
+header h1{font-size:34px;color:#ffd166;margin:5px}
+header p{color:#aeb8ca}
+.container{max-width:1000px;margin:auto;padding:16px}
+.panel{
+  background:#1c2638;border:1px solid #35445e;
+  border-radius:16px;padding:18px;margin-bottom:16px;
+}
+h2{color:#ffd166;margin-top:0;font-size:19px}
+label{display:block;margin:12px 0 6px;color:#cbd5e1}
+input,select,textarea{
+  width:100%;padding:12px;border-radius:9px;
+  border:1px solid #52627d;background:#101a2b;
+  color:white;font-size:15px;
+}
+textarea{resize:vertical;min-height:75px}
+button{
+  border:0;border-radius:9px;padding:11px 16px;
+  background:#f4a261;color:#171717;font-weight:bold;
+  cursor:pointer;margin:4px;
+}
+button:hover{filter:brightness(1.12)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.topic{background:#34445e;color:white}
+.primary{background:#ffd166}
+.danger{background:#e76f51;color:white}
+.small{font-size:12px;color:#aeb8ca}
+.arena{
+  display:grid;grid-template-columns:1fr 1fr;
+  gap:12px;
+}
+.fighter{
+  background:#26364f;padding:15px;border-radius:13px;
+  text-align:center;
+}
+.fighter h3{margin:4px}
+.avatar{font-size:42px}
+.score{font-size:28px;font-weight:bold;margin:8px}
+.bar{
+  height:14px;background:#101522;border-radius:20px;
+  overflow:hidden;margin:8px 0;
+}
+.fill{height:100%;width:100%;transition:width .4s}
+.playerFill{background:#43d9a3}
+.aiFill{background:#f06c75}
+.round{text-align:center;color:#ffd166;font-size:18px;margin:14px}
+#log{
+  min-height:180px;max-height:400px;overflow:auto;
+  display:flex;flex-direction:column;gap:12px;
+}
+.message{
+  padding:12px 14px;border-radius:12px;
+  max-width:85%;line-height:1.6;white-space:pre-wrap;
+}
+.me{align-self:flex-end;background:#315b56}
+.bot{align-self:flex-start;background:#35445e}
+.system{align-self:center;background:#594a2d;color:#ffe5a0;font-size:13px}
+.reason{font-size:12px;color:#ffd166;margin-top:6px}
+.status{text-align:center;font-size:22px;font-weight:bold;color:#ffd166}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1}
+footer{text-align:center;color:#738198;padding:20px;font-size:12px}
+@media(max-width:600px){
+  header h1{font-size:27px}
+  .arena{grid-template-columns:1fr}
+  .message{max-width:95%}
+}
+</style>
+</head>
+
+<body>
+<header>
+  <h1>⚔️ AI 辯論擂台</h1>
+  <p>用你的論點，擊敗 AI 辯論對手！</p>
+</header>
+
+<div class="container">
+
+<section class="panel">
+  <h2>🎮 辯論設定</h2>
+
+  <label>選擇辯論主題</label>
+  <div class="row">
+    <button class="topic" onclick="setTopic('珍珠奶茶是湯')">珍珠奶茶是湯</button>
+    <button class="topic" onclick="setTopic('熬夜比早起聰明')">熬夜比早起聰明</button>
+  </div>
+
+  <label for="topic">或自己輸入辯論主題</label>
+  <input id="topic" value="珍珠奶茶是湯">
+
+  <div class="row">
+    <div>
+      <label for="persona">AI 人格</label>
+      <select id="persona">
+        <option value="毒舌教授">🎓 毒舌教授</option>
+        <option value="鄉民">🔥 鄉民</option>
+        <option value="律師">⚖️ 律師</option>
+      </select>
+    </div>
+    <div>
+      <label for="difficulty">難度</label>
+      <select id="difficulty">
+        <option value="簡單">簡單</option>
+        <option value="普通" selected>普通</option>
+        <option value="困難">困難</option>
+      </select>
+    </div>
+  </div>
+
+  <label for="apiKey">OpenAI API Key（選填）</label>
+  <input id="apiKey" type="password" placeholder="不填也能玩離線模式">
+  <p class="small">Key 僅暫存在目前分頁。不要在公開或共用電腦輸入重要 Key。</p>
+
+  <button class="primary" onclick="startGame()">開始辯論！</button>
+  <button class="danger" onclick="resetGame()">重新開始</button>
+</section>
+
+<section class="panel">
+  <h2>🏟️ 辯論擂台</h2>
+  <div class="arena">
+    <div class="fighter">
+      <div class="avatar">🧑‍⚖️</div>
+      <h3>玩家</h3>
+      <div>說服力</div>
+      <div class="score" id="playerScore">100</div>
+      <div class="bar"><div class="fill playerFill" id="playerBar"></div></div>
+    </div>
+    <div class="fighter">
+      <div class="avatar">🤖</div>
+      <h3 id="aiName">AI 對手</h3>
+      <div>理智值</div>
+      <div class="score" id="aiScore">100</div>
+      <div class="bar"><div class="fill aiFill" id="aiBar"></div></div>
+    </div>
+  </div>
+
+  <div class="round" id="round">第 0 回合</div>
+  <div class="status" id="status">等待開戰！</div>
+</section>
+
+<section class="panel">
+  <h2>💬 辯論紀錄</h2>
+  <div id="log">
+    <div class="message system">歡迎來到 AI 辯論擂台！設定主題後開始挑戰吧。</div>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>✍️ 輸入你的論點</h2>
+  <textarea id="argument" placeholder="輸入你的理由、證據或反駁……"></textarea>
+  <button class="primary" id="sendBtn" onclick="sendArgument()" disabled>送出論點</button>
+  <button onclick="exportLog()">📥 匯出本局紀錄</button>
+  <p class="small" id="modeText">目前尚未開始遊戲。</p>
+</section>
+
+</div>
+<footer>AI DEBATE ARENA · 用邏輯贏得勝利</footer>
+
+<script>
+let player = 100;
+let ai = 100;
+let round = 0;
+let playing = false;
+let history = [];
+let gameLog = [];
+
+const $ = id => document.getElementById(id);
+
+function setTopic(value){
+  $("topic").value = value;
+}
+
+function addMessage(type, text, reason=""){
+  const div = document.createElement("div");
+  div.className = "message " + type;
+
+  const content = document.createElement("div");
+  content.textContent = text;
+  div.appendChild(content);
+
+  if(reason){
+    const r = document.createElement("div");
+    r.className = "reason";
+    r.textContent = "📌 給分理由：" + reason;
+    div.appendChild(r);
+  }
+
+  $("log").appendChild(div);
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
+function updateUI(){
+  $("playerScore").textContent = player;
+  $("aiScore").textContent = ai;
+  $("playerBar").style.width = player + "%";
+  $("aiBar").style.width = ai + "%";
+  $("round").textContent = "第 " + round + " 回合";
+}
+
+function resetGame(){
+  player = 100;
+  ai = 100;
+  round = 0;
+  playing = false;
+  history = [];
+  gameLog = [];
+
+  $("log").innerHTML = "";
+  $("argument").value = "";
+  $("sendBtn").disabled = true;
+  $("status").textContent = "等待開戰！";
+  $("modeText").textContent = "目前尚未開始遊戲。";
+  addMessage("system","遊戲已重置，準備迎接下一場辯論！");
+  updateUI();
+}
+
+function startGame(){
+  const topic = $("topic").value.trim();
+  if(!topic){
+    alert("請先輸入辯論主題！");
+    return;
+  }
+
+  resetGame();
+  playing = true;
+  $("sendBtn").disabled = false;
+  $("aiName").textContent = $("persona").value;
+  $("status").textContent = "🔥 辯論開始！";
+  $("modeText").textContent = "請輸入你的第一個論點。";
+
+  const key = $("apiKey").value.trim();
+  if(key){
+    sessionStorage.setItem("debate_api_key",key);
+    $("modeText").textContent = "已設定 API Key，將嘗試使用線上 AI。";
+  }else{
+    $("modeText").textContent = "離線備援模式：不需要 API Key，也能遊玩。";
+  }
+
+  addMessage("system","辯論主題：「"+topic+"」\nAI 人格："+$("persona").value+"｜難度："+$("difficulty").value);
+  addMessage("bot","我已經準備好了。來吧，讓我看看你的論點有沒有說服力！");
+}
+
+function offlineReply(argument){
+  const text = argument.toLowerCase();
+  let playerDelta = -5;
+  let aiDelta = -5;
+  let reply = "你的想法有一點道理，但這還不足以證明你的立場。我認為還需要更完整的理由。";
+  let reason = "論點有基本方向，但缺乏具體證據。";
+
+  const strongWords = ["因為","例如","證據","研究","數據","所以","首先","其次","但是","根據"];
+  const weakWords = ["我覺得","就是","反正","不知道","沒有理由"];
+
+  let strong = strongWords.filter(w=>text.includes(w)).length;
+  let weak = weakWords.filter(w=>text.includes(w)).length;
+
+  if(argument.length > 45) strong++;
+  if(argument.length < 10) weak++;
+
+  if(strong >= 2){
+    playerDelta = 8;
+    aiDelta = -15;
+    reply = "這次的論點比剛才完整，你有提出理由，也有嘗試說明。不過我還是想追問：這些理由能不能套用在所有情況？";
+    reason = "理由較完整，且有提出例子或依據。";
+  }else if(weak >= 1){
+    playerDelta = -12;
+    aiDelta = 5;
+    reply = "這個說法比較像個人感受，還沒有真正回答辯論的核心。你能提出更具體的證明嗎？";
+    reason = "論點較模糊，缺少可以支持立場的內容。";
+  }else{
+    playerDelta = 2;
+    aiDelta = -7;
+  }
+
+  if($("difficulty").value === "困難"){
+    playerDelta -= 3;
+    aiDelta += 3;
+    reply += " 另外，你還需要考慮反方可能提出的反例。";
+  }else if($("difficulty").value === "簡單"){
+    playerDelta += 3;
+  }
+
+  return {reply,playerDelta,aiDelta,reason};
+}
+
+async function onlineReply(argument){
+  const key = sessionStorage.getItem("debate_api_key");
+  const persona = $("persona").value;
+  const difficulty = $("difficulty").value;
+  const topic = $("topic").value;
+
+  const messages = [
+    {
+      role:"system",
+      content:`你是 AI 辯論對手，主題是「${topic}」。
+你的人格是「${persona}」，難度是「${difficulty}」。
+請用繁體中文自然地反駁玩家，保持有趣但不要人身攻擊。
+你必須只回傳 JSON，不要使用 Markdown。
+格式：
+{"reply":"反駁台詞","playerDelta":-15,"aiDelta":-10,"reason":"簡短給分理由"}
+playerDelta 必須是 -15 到 +20 的整數。
+aiDelta 必須是 -25 到 +10 的整數。
+玩家論點有力時可降低 AI 理智值；玩家論點薄弱時可降低玩家說服力。`
+    },
+    ...history.slice(-8),
+    {role:"user",content:argument}
+  ];
+
+  const response = await fetch("https://api.openai.com/v1/chat/completions",{
+    method:"POST",
+    headers:{
+      "Content-Type":"application/json",
+      "Authorization":"Bearer "+key
+    },
+    body:JSON.stringify({
+      model:"gpt-4o-mini",
+      messages:messages,
+      response_format:{type:"json_object"}
+    })
+  });
+
+  if(!response.ok){
+    throw new Error("API 回應錯誤："+response.status);
+  }
+
+  const data = await response.json();
+  const result = JSON.parse(data.choices[0].message.content);
+
+  result.playerDelta = Math.max(-15,Math.min(20,Number(result.playerDelta)||0));
+  result.aiDelta = Math.max(-25,Math.min(10,Number(result.aiDelta)||0));
+  result.reply = String(result.reply || "我需要再想想你的論點。");
+  result.reason = String(result.reason || "依照論點內容評估。");
+
+  history.push({role:"user",content:argument});
+  history.push({role:"assistant",content:JSON.stringify(result)});
+
+  return result;
+}
+
+async function sendArgument(){
+  if(!playing) return;
+
+  const argument = $("argument").value.trim();
+  if(!argument){
+    alert("請先輸入你的論點！");
+    return;
+  }
+
+  $("argument").value = "";
+  $("sendBtn").disabled = true;
+  round++;
+  $("round").textContent = "第 " + round + " 回合";
+
+  addMessage("me",argument);
+  gameLog.push("玩家："+argument);
+
+  let result;
+  try{
+    const key = sessionStorage.getItem("debate_api_key");
+    if(key){
+      result = await onlineReply(argument);
+      $("modeText").textContent = "目前使用線上 AI 模式。";
+    }else{
+      result = offlineReply(argument);
+      $("modeText").textContent = "目前使用離線備援模式。";
+    }
+  }catch(error){
+    result = offlineReply(argument);
+    $("modeText").textContent = "線上 AI 連線失敗，已自動切換離線模式。";
+  }
+
+  player = Math.max(0,Math.min(100,player+result.playerDelta));
+  ai = Math.max(0,Math.min(100,ai+result.aiDelta));
+
+  addMessage("bot",result.reply,result.reason);
+  gameLog.push("AI："+result.reply);
+  gameLog.push("給分理由："+result.reason);
+  gameLog.push("玩家說服力："+player+"｜AI 理智值："+ai);
+
+  updateUI();
+
+  if(ai <= 0){
+    endGame("🏆 恭喜！你成功說服 AI，獲得勝利！");
+  }else if(player <= 0){
+    endGame("🤖 AI 贏了！你的說服力已經耗盡。");
+  }else{
+    $("sendBtn").disabled = false;
+    $("argument").focus();
+  }
+}
+
+function endGame(message){
+  playing = false;
+  $("sendBtn").disabled = true;
+  $("status").textContent = message;
+  $("modeText").textContent = "本局已結束，可以匯出紀錄或重新開始。";
+  addMessage("system",message);
+  gameLog.push(message);
+}
+
+function exportLog(){
+  if(gameLog.length===0){
+    alert("目前還沒有辯論紀錄！");
+    return;
+  }
+
+  const content = [
+    "AI 辯論擂台紀錄",
+    "主題："+$("topic").value,
+    "AI 人格："+$("persona").value,
+    "難度："+$("difficulty").value,
+    "回合數："+round,
+    "最終玩家說服力："+player,
+    "最終 AI 理智值："+ai,
+    "----------------------",
+    ...gameLog
+  ].join("\n");
+
+  const blob = new Blob(["\uFEFF"+content],{type:"text/plain;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "AI辯論紀錄.txt";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+$("apiKey").value = sessionStorage.getItem("debate_api_key") || "";
+updateUI();
+</script>
+</body>
+</html>
